@@ -227,60 +227,69 @@ const OccurrencesPanel = ({ myProfile }) => {
     );
 };
 
-// --- TELA PRINCIPAL DO MORADOR (COM LÓGICA DE SEGURANÇA REFORÇADA) ---
+// --- TELA PRINCIPAL DO MORADOR ---
 const ResidentArea = ({ onLogout }) => {
-  const [screen, setScreen] = useState('services'); 
+  const [screen, setScreen] = useState('services');
   const [providers, setProviders] = useState([]);
   const [notices, setNotices] = useState([]);
+  
+  // ESTADO INICIAL CRÍTICO: Começa como true e myProfile como null
   const [loading, setLoading] = useState(true);
   const [myProfile, setMyProfile] = useState(null);
+  
   const [selectedProvider, setSelectedProvider] = useState(null);
   const [condoName, setCondoName] = useState('');
 
   useEffect(() => {
     const fetchData = async () => {
         try {
-            setLoading(true); // Garante que começa carregando
+            // Garante que o loading está ativo antes de qualquer coisa
+            setLoading(true);
+            
             const { data: { user } } = await supabase.auth.getUser();
+            
             if (user) {
-                // 1. Pega perfil
+                // 1. Pega perfil do morador
                 const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-                setMyProfile(profile);
+                setMyProfile(profile); // Atualiza o perfil
 
                 if(profile?.condo_id) {
-                    // 2. Pega nome do condomínio
+                    // 2. Pega dados do condomínio
                     const { data: condo } = await supabase.from('condominiums').select('name').eq('id', profile.condo_id).single();
                     if(condo) setCondoName(condo.name);
                     
-                    // 3. Pega avisos (Locais OU Globais)
+                    // 3. Pega avisos
                     const { data: noticesData } = await supabase.from('notices').select('*')
                         .or(`condo_id.eq.${profile.condo_id},condo_id.is.null`)
                         .order('created_at', { ascending: false });
                     setNotices(noticesData || []);
                 }
             }
-            // 4. Prestadores (Globais)
+            
+            // 4. Pega prestadores (dados públicos)
             const { data: providersData } = await supabase.from('profiles').select('*').eq('type', 'provider');
             if (providersData) setProviders(providersData);
 
-        } catch (error) { console.error(error); } 
-        finally { 
-            // Pequeno delay artificial para evitar que a tela "pisque" antes do estado atualizar completamente
-            setTimeout(() => setLoading(false), 500); 
+        } catch (error) {
+            console.error("Erro ao carregar dados:", error);
+        } finally {
+            // SÓ libera a tela depois de tudo carregado
+            // O timeout é opcional, mas ajuda a evitar 'flicker' visual em conexões muito rápidas
+            setTimeout(() => setLoading(false), 300);
         }
     };
     fetchData();
   }, []);
 
-  // --- TRAVA DE SEGURANÇA 1: LOADING ---
-  // Impede qualquer renderização enquanto estiver carregando
+  // 1. TELA DE CARREGAMENTO (Bloqueia tudo enquanto não tiver certeza)
   if (loading) {
       return <div className="min-h-screen bg-[#020617] flex items-center justify-center"><Loader2 className="animate-spin text-blue-500" size={40}/></div>;
   }
 
-  // --- TRAVA DE SEGURANÇA 2: BLOQUEIO (Portaria Digital) ---
-  // Só executa se o loading já terminou. Se não tiver condomínio OU não for verificado -> Bloqueia.
-  if (!myProfile?.condo_id || !myProfile?.verified) {
+  // 2. TELA DE BLOQUEIO (Portaria Digital)
+  // Só chega aqui se loading for false.
+  // Verifica explicitamente se verified não é true. Isso cobre false e null.
+  if (!myProfile?.condo_id || myProfile?.verified !== true) {
       return (
         <div className="min-h-screen bg-[#020617] flex flex-col items-center justify-center p-6 text-center animate-fade-in">
             <div className="w-full max-w-md bg-slate-900/50 p-8 rounded-3xl border border-slate-800 backdrop-blur-sm relative overflow-hidden">
@@ -290,7 +299,13 @@ const ResidentArea = ({ onLogout }) => {
                 </div>
                 <h1 className="text-2xl font-bold text-white mb-2">Acesso em Análise</h1>
                 <p className="text-slate-400 mb-6 leading-relaxed">
-                    Olá, <strong>{myProfile?.name}</strong>. Seu cadastro no <strong>{condoName || 'Condomínio'}</strong> (Apto {myProfile?.unit}) foi recebido.
+                    Olá, <strong>{myProfile?.name || 'Visitante'}</strong>. 
+                    <br/>
+                    {myProfile?.condo_id ? (
+                        <>Seu cadastro no <strong>{condoName}</strong> (Apto {myProfile?.unit}) foi recebido.</>
+                    ) : (
+                        <>Seu perfil ainda não está vinculado a um condomínio.</>
+                    )}
                     <br/><br/>
                     Por segurança, o síndico precisa aprovar sua entrada. Você receberá o acesso em breve.
                 </p>
@@ -303,7 +318,7 @@ const ResidentArea = ({ onLogout }) => {
       );
   }
 
-  // --- TELA NORMAL (Se passar na segurança) ---
+  // 3. TELA NORMAL (Painel do Morador)
   return (
     <div className="min-h-screen bg-[#0B1120] text-slate-100 flex flex-col">
       <ProviderModal provider={selectedProvider} onClose={() => setSelectedProvider(null)} />
