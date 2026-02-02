@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LogOut, Wrench, AlertTriangle, Search, Star, MapPin, Phone, Megaphone, CheckCircle, Clock, Loader2, Building2, X, ChevronRight, Plus, FileText, Trash2, ShieldAlert } from 'lucide-react';
+import { LogOut, Wrench, AlertTriangle, Search, Star, Phone, Megaphone, Loader2, X, ChevronRight, Plus, Trash2, ShieldAlert } from 'lucide-react';
 import { Card, Badge, ButtonPrimary } from '../components/UiKit';
 import { residentCategories } from '../data/mockData';
 import { supabase } from '../services/supabase';
@@ -227,7 +227,7 @@ const OccurrencesPanel = ({ myProfile }) => {
     );
 };
 
-// --- TELA PRINCIPAL DO MORADOR (COM LÓGICA DE SEGURANÇA ADICIONADA) ---
+// --- TELA PRINCIPAL DO MORADOR (COM LÓGICA DE SEGURANÇA REFORÇADA) ---
 const ResidentArea = ({ onLogout }) => {
   const [screen, setScreen] = useState('services'); 
   const [providers, setProviders] = useState([]);
@@ -240,6 +240,7 @@ const ResidentArea = ({ onLogout }) => {
   useEffect(() => {
     const fetchData = async () => {
         try {
+            setLoading(true); // Garante que começa carregando
             const { data: { user } } = await supabase.auth.getUser();
             if (user) {
                 // 1. Pega perfil
@@ -262,16 +263,26 @@ const ResidentArea = ({ onLogout }) => {
             const { data: providersData } = await supabase.from('profiles').select('*').eq('type', 'provider');
             if (providersData) setProviders(providersData);
 
-        } catch (error) { console.error(error); } finally { setLoading(false); }
+        } catch (error) { console.error(error); } 
+        finally { 
+            // Pequeno delay artificial para evitar que a tela "pisque" antes do estado atualizar completamente
+            setTimeout(() => setLoading(false), 500); 
+        }
     };
     fetchData();
   }, []);
 
-  // --- NOVA TRAVA DE SEGURANÇA (Portaria Digital) ---
-  // Se carregou e (não tem condomínio OU não está verificado) -> Mostra Bloqueio
-  if (!loading && (!myProfile?.condo_id || !myProfile?.verified)) {
+  // --- TRAVA DE SEGURANÇA 1: LOADING ---
+  // Impede qualquer renderização enquanto estiver carregando
+  if (loading) {
+      return <div className="min-h-screen bg-[#020617] flex items-center justify-center"><Loader2 className="animate-spin text-blue-500" size={40}/></div>;
+  }
+
+  // --- TRAVA DE SEGURANÇA 2: BLOQUEIO (Portaria Digital) ---
+  // Só executa se o loading já terminou. Se não tiver condomínio OU não for verificado -> Bloqueia.
+  if (!myProfile?.condo_id || !myProfile?.verified) {
       return (
-        <div className="min-h-screen bg-[#020617] flex flex-col items-center justify-center p-6 text-center">
+        <div className="min-h-screen bg-[#020617] flex flex-col items-center justify-center p-6 text-center animate-fade-in">
             <div className="w-full max-w-md bg-slate-900/50 p-8 rounded-3xl border border-slate-800 backdrop-blur-sm relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-yellow-500 to-orange-500"></div>
                 <div className="w-20 h-20 bg-slate-950 rounded-full mx-auto flex items-center justify-center mb-6 shadow-xl border border-slate-800">

@@ -51,7 +51,7 @@ const DashboardHome = ({ stats }) => (
   </div>
 );
 
-// --- SUB-COMPONENTE: GESTÃO DE APROVAÇÕES (NOVO) ---
+// --- SUB-COMPONENTE: GESTÃO DE APROVAÇÕES ---
 const ApprovalsManager = ({ pendingUsers, onAction }) => {
     return (
         <div className="animate-fade-in space-y-6">
@@ -74,7 +74,7 @@ const ApprovalsManager = ({ pendingUsers, onAction }) => {
                                     <h3 className="font-bold text-white text-lg">{user.name}</h3>
                                     <div className="flex gap-3 text-sm text-slate-400 mt-1">
                                         <span className="flex items-center gap-1 bg-slate-900 px-2 py-0.5 rounded border border-slate-800"><Building2 size={12}/> Bloco {user.block || '-'}</span>
-                                        <span className="flex items-center gap-1 bg-slate-900 px-2 py-0.5 rounded border border-slate-800"><HomeIcon size={12}/> Apto {user.unit}</span>
+                                        <span className="flex items-center gap-1 bg-slate-900 px-2 py-0.5 rounded border border-slate-800"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Apto {user.unit}</span>
                                     </div>
                                     <p className="text-xs text-slate-600 mt-1">{user.email}</p>
                                 </div>
@@ -94,7 +94,6 @@ const ApprovalsManager = ({ pendingUsers, onAction }) => {
         </div>
     );
 };
-const HomeIcon = ({size}) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>);
 
 // --- SUB-COMPONENTE: GESTÃO DE AVISOS ---
 const NoticesManager = ({ notices, fetchNotices, fetchStats, managerProfile }) => {
@@ -332,11 +331,11 @@ const ManagerArea = ({ onLogout }) => {
             <>
                 <div className="mb-8">
                     <h1 className="text-3xl font-bold text-white mb-6">Painel de Controle</h1>
-                    <div className="flex p-1 bg-slate-900 rounded-2xl border border-slate-800 overflow-x-auto">
+                    <div className="flex p-1 bg-slate-900 rounded-2xl border border-slate-800 overflow-x-auto gap-2">
                         <button onClick={() => setScreen('dashboard')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'dashboard' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><LayoutDashboard size={18}/> Visão Geral</button>
                         
                         {/* BOTÃO DE APROVAÇÃO COM NOTIFICAÇÃO (BOLINHA VERMELHA) */}
-                        <button onClick={() => setScreen('approvals')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'approvals' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'} relative`}>
+                        <button onClick={() => setScreen('approvals')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap relative ${screen === 'approvals' ? 'bg-blue-600 text-white shadow-lg' : stats.pendingUsers > 0 ? 'bg-red-500/10 text-red-400 border border-red-500/30' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}>
                             <UserCheck size={18}/> Aprovações 
                             {stats.pendingUsers > 0 && (
                                 <span className="absolute top-2 right-2 flex h-3 w-3">
