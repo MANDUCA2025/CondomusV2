@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LogOut, Wrench, AlertTriangle, Search, Star, MapPin, Phone, Megaphone, CheckCircle, Clock, Loader2, Building2, X, ChevronRight, Plus, FileText, Trash2 } from 'lucide-react';
+import { LogOut, Wrench, AlertTriangle, Search, Star, MapPin, Phone, Megaphone, CheckCircle, Clock, Loader2, Building2, X, ChevronRight, Plus, FileText, Trash2, ShieldAlert } from 'lucide-react';
 import { Card, Badge, ButtonPrimary } from '../components/UiKit';
 import { residentCategories } from '../data/mockData';
 import { supabase } from '../services/supabase';
@@ -133,7 +133,7 @@ const OccurrencesPanel = ({ myProfile }) => {
             
             const { error } = await supabase.from('occurrences').insert([{
                 user_id: user.id,
-                condo_id: myProfile.condo_id, // <--- CAMPO ESSENCIAL PARA O SÍNDICO VER
+                condo_id: myProfile.condo_id,
                 unit: myProfile.unit || 'Não Inf.',
                 title: formData.title,
                 description: formData.description,
@@ -227,7 +227,7 @@ const OccurrencesPanel = ({ myProfile }) => {
     );
 };
 
-// --- TELA PRINCIPAL DO MORADOR ---
+// --- TELA PRINCIPAL DO MORADOR (COM LÓGICA DE SEGURANÇA ADICIONADA) ---
 const ResidentArea = ({ onLogout }) => {
   const [screen, setScreen] = useState('services'); 
   const [providers, setProviders] = useState([]);
@@ -267,6 +267,32 @@ const ResidentArea = ({ onLogout }) => {
     fetchData();
   }, []);
 
+  // --- NOVA TRAVA DE SEGURANÇA (Portaria Digital) ---
+  // Se carregou e (não tem condomínio OU não está verificado) -> Mostra Bloqueio
+  if (!loading && (!myProfile?.condo_id || !myProfile?.verified)) {
+      return (
+        <div className="min-h-screen bg-[#020617] flex flex-col items-center justify-center p-6 text-center">
+            <div className="w-full max-w-md bg-slate-900/50 p-8 rounded-3xl border border-slate-800 backdrop-blur-sm relative overflow-hidden">
+                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-yellow-500 to-orange-500"></div>
+                <div className="w-20 h-20 bg-slate-950 rounded-full mx-auto flex items-center justify-center mb-6 shadow-xl border border-slate-800">
+                     <ShieldAlert size={40} className="text-yellow-500 animate-pulse"/>
+                </div>
+                <h1 className="text-2xl font-bold text-white mb-2">Acesso em Análise</h1>
+                <p className="text-slate-400 mb-6 leading-relaxed">
+                    Olá, <strong>{myProfile?.name}</strong>. Seu cadastro no <strong>{condoName || 'Condomínio'}</strong> (Apto {myProfile?.unit}) foi recebido.
+                    <br/><br/>
+                    Por segurança, o síndico precisa aprovar sua entrada. Você receberá o acesso em breve.
+                </p>
+                <div className="space-y-3">
+                    <button onClick={() => window.location.reload()} className="w-full py-3 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-700 transition-colors">Verificar Novamente</button>
+                    <button onClick={onLogout} className="w-full py-3 text-red-400 font-bold hover:text-red-300 text-sm">Sair / Trocar Conta</button>
+                </div>
+            </div>
+        </div>
+      );
+  }
+
+  // --- TELA NORMAL (Se passar na segurança) ---
   return (
     <div className="min-h-screen bg-[#0B1120] text-slate-100 flex flex-col">
       <ProviderModal provider={selectedProvider} onClose={() => setSelectedProvider(null)} />
@@ -288,28 +314,18 @@ const ResidentArea = ({ onLogout }) => {
       </header>
       
       <main className="flex-1 p-4 md:p-8 max-w-5xl mx-auto w-full pb-24 md:pb-8">
-        {!myProfile?.condo_id ? (
-             <div className="bg-yellow-500/10 border border-yellow-500/50 p-6 rounded-xl text-center text-yellow-200">
-                <AlertTriangle size={48} className="mx-auto mb-4"/>
-                <h2 className="text-xl font-bold">Perfil em Análise</h2>
-                <p>Você ainda não foi vinculado a um condomínio. Aguarde a aprovação do síndico ou administrador.</p>
-            </div>
-        ) : (
-            <>
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-white mb-6">Olá, {myProfile?.name?.split(' ')[0] || 'Vizinho'} 👋</h1>
-                    <div className="flex p-1 bg-slate-900 rounded-2xl border border-slate-800 overflow-x-auto">
-                        <button onClick={() => setScreen('services')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'services' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><Wrench size={18}/> Contratar Serviços</button>
-                        <button onClick={() => setScreen('notices')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'notices' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><Megaphone size={18}/> Mural de Avisos</button>
-                        <button onClick={() => setScreen('occurrences')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'occurrences' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><AlertTriangle size={18}/> Abrir Chamado</button>
-                    </div>
+            <div className="mb-8">
+                <h1 className="text-3xl font-bold text-white mb-6">Olá, {myProfile?.name?.split(' ')[0] || 'Vizinho'} 👋</h1>
+                <div className="flex p-1 bg-slate-900 rounded-2xl border border-slate-800 overflow-x-auto">
+                    <button onClick={() => setScreen('services')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'services' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><Wrench size={18}/> Contratar Serviços</button>
+                    <button onClick={() => setScreen('notices')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'notices' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><Megaphone size={18}/> Mural de Avisos</button>
+                    <button onClick={() => setScreen('occurrences')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'occurrences' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><AlertTriangle size={18}/> Abrir Chamado</button>
                 </div>
+            </div>
 
-                {screen === 'services' && <ServiceMarketplace providers={providers} loading={loading} onShowDetails={setSelectedProvider} />}
-                {screen === 'notices' && <NoticesBoard notices={notices} />}
-                {screen === 'occurrences' && <OccurrencesPanel myProfile={myProfile} />}
-            </>
-        )}
+            {screen === 'services' && <ServiceMarketplace providers={providers} loading={loading} onShowDetails={setSelectedProvider} />}
+            {screen === 'notices' && <NoticesBoard notices={notices} />}
+            {screen === 'occurrences' && <OccurrencesPanel myProfile={myProfile} />}
       </main>
     </div>
   );
