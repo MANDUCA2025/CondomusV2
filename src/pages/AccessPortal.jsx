@@ -129,7 +129,7 @@ const AccessPortal = ({ onLogin }) => {
                     {isLogin ? 'Acesse sua conta.' : 'Junte-se a nós.'}
                 </h2>
                 <p className="text-slate-400 text-lg">
-                    {isLogin ? 'Insira suas credenciais para continuar testando.' : 'Leve seu condomínio para o próximo nível.'}
+                    {isLogin ? 'Insira suas credenciais para continuar.' : 'Leve seu condomínio para o próximo nível.'}
                 </p>
             </div>
 
