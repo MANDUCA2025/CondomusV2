@@ -1,77 +1,34 @@
-import React from 'react';
-import { Routes, Route, useNavigate, Navigate } from 'react-router-dom';
-
-// Importação das Páginas (que agora buscam seus próprios dados no Supabase)
+import React, { useState } from 'react';
 import AccessPortal from './pages/AccessPortal';
-import AdminArea from './pages/AdminArea';
-import ManagerArea from './pages/ManagerArea';
-import ProviderArea from './pages/ProviderArea';
-import ResidentArea from './pages/ResidentArea';
-
-// Importação do Serviço de Auth
-import { supabase } from './services/supabase';
 
 function App() {
-  const navigate = useNavigate();
+  const [userType, setUserType] = useState(null);
+  const [userId, setUserId] = useState(null);
 
-  // --- FUNÇÕES GLOBAIS DE NAVEGAÇÃO ---
-  
-  const handleLogin = (type) => {
-    // Redireciona para a rota correta baseada no tipo de usuário retornado pelo Login
-    if (type === 'admin') navigate('/admin');
-    if (type === 'manager') navigate('/manager');
-    if (type === 'provider') navigate('/provider');
-    if (type === 'resident') navigate('/resident');
+  const handleLogin = (type, uid) => {
+    setUserType(type);
+    setUserId(uid);
   };
 
-  const handleLogout = async () => {
-    try {
-      // 1. Desloga do Supabase (limpa sessão no navegador)
-      await supabase.auth.signOut();
-    } catch (error) {
-      console.error("Erro ao sair:", error);
-    } finally {
-      // 2. Redireciona visualmente para a tela inicial
-      navigate('/'); 
-    }
-  };
+  // Enquanto não estiver logado, mostra a tela de acesso
+  if (!userType) {
+    return <AccessPortal onLogin={handleLogin} />;
+  }
 
-  // --- ROTEAMENTO ---
-  // Note que removemos todas as props de dados (notices, providers, etc)
-  // pois as páginas agora gerenciam isso internamente com o Banco de Dados.
-
+  // TEMPORÁRIO:
+  // depois nós trocamos isso pelo dashboard real de cada perfil
   return (
-    <Routes>
-      {/* Rota Pública (Login/Hub) */}
-      <Route path="/" element={<AccessPortal onLogin={handleLogin} />} />
-
-      {/* Rota Admin (Painel Mestre) */}
-      <Route 
-        path="/admin" 
-        element={<AdminArea onLogout={handleLogout} />} 
-      />
-
-      {/* Rota Manager (Síndico) */}
-      <Route 
-        path="/manager" 
-        element={<ManagerArea onLogout={handleLogout} />} 
-      />
-
-      {/* Rota Provider (Prestador) */}
-      <Route 
-        path="/provider" 
-        element={<ProviderArea onLogout={handleLogout} />} 
-      />
-
-      {/* Rota Resident (Morador) */}
-      <Route 
-        path="/resident" 
-        element={<ResidentArea onLogout={handleLogout} />} 
-      />
-
-      {/* Rota Coringa (Qualquer URL errada volta pro início) */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center px-6">
+      <div className="max-w-xl w-full rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center shadow-2xl">
+        <h1 className="text-3xl font-black mb-4">Login realizado com sucesso</h1>
+        <p className="text-slate-300 mb-2">
+          <span className="font-bold text-white">Tipo de usuário:</span> {userType}
+        </p>
+        <p className="text-slate-300">
+          <span className="font-bold text-white">UID:</span> {userId}
+        </p>
+      </div>
+    </div>
   );
 }
 

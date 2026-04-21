@@ -1,93 +1,299 @@
-import React, { useState, useEffect } from 'react';
-import { LogOut, LayoutDashboard, Megaphone, AlertTriangle, Users, Plus, Trash2, CheckCircle, Clock, Loader2, Building2, UserCheck, XCircle, Check } from 'lucide-react';
-import { Card, Badge, ButtonPrimary } from '../components/UiKit';
-import { supabase } from '../services/supabase';
+// ==========================================================================
+// ARQUIVO: ManagerArea.jsx
+// DESCRIÇÃO: Centro de Comando do Síndico (Interface 100% Sincronizada)
+// VERSÃO: 3.6 (Aparência Idêntica ao ResidentArea)
+// ==========================================================================
 
-// --- SUB-COMPONENTE: DASHBOARD (VISÃO GERAL) ---
-const DashboardHome = ({ stats }) => (
-  <div className="animate-fade-in space-y-6">
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {/* Card 1: Moradores */}
-      <Card className="border-t-4 border-t-blue-500">
-        <div className="flex justify-between items-start mb-4">
-            <div className="p-2 bg-blue-500/10 rounded-lg text-blue-500"><Users size={24}/></div>
+import React, { useState, useEffect, useMemo } from 'react';
+import { 
+  LogOut, LayoutDashboard, Users, UserCheck, Loader2, Building2, 
+  CheckCircle, ShieldCheck, Zap, Search, MapPin, Phone, MessageSquare, 
+  Globe, Star, Wrench, AlertTriangle, Check, X, ChevronRight, Clock, Instagram, Mail
+} from 'lucide-react';
+import toast, { Toaster } from 'react-hot-toast';
+
+// --- IMPORTAÇÕES DO FIREBASE E DADOS ---
+import { auth, db } from '../services/firebase';
+import { collection, doc, getDoc, getDocs, updateDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { Badge } from '../components/UiKit';
+import { residentCategories } from '../data/mockData';
+
+// ==========================================================================
+// 1. COMPONENTE: MODAL DE PERFIL DETALHADO (LAYOUT PREMIUM UNIFICADO)
+// ==========================================================================
+const ProviderModal = ({ provider, onClose }) => {
+  useEffect(() => {
+      const handleEsc = (e) => {
+          if (e.key === 'Escape') onClose();
+      };
+      window.addEventListener('keydown', handleEsc);
+      return () => window.removeEventListener('keydown', handleEsc);
+  }, [onClose]);
+
+  if (!provider) return null;
+
+  return (
+    <div 
+        className="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300"
+        onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="bg-[#020617] w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-[2.5rem] border border-slate-800 shadow-2xl relative flex flex-col animate-in zoom-in-95 duration-300 cursor-default">
+        
+        {/* Botão Fechar */}
+        <div className="absolute top-4 right-4 z-20">
+            <button onClick={onClose} className="bg-slate-950/50 hover:bg-red-500 text-white p-3 rounded-full backdrop-blur-md transition-all shadow-lg border border-white/5 hover:border-red-500">
+                <X size={20}/>
+            </button>
         </div>
-        <p className="text-slate-400 text-sm font-medium">Moradores Ativos</p>
-        <p className="text-3xl font-bold text-white tracking-tight">{stats.totalUsers}</p>
-        <p className="text-xs text-slate-500 mt-2">Neste condomínio.</p>
-      </Card>
-      
-      {/* Card 2: Ocorrências */}
-      <Card className="border-t-4 border-t-yellow-500">
-        <div className="flex justify-between items-start mb-4">
-            <div className="p-2 bg-yellow-500/10 rounded-lg text-yellow-500"><AlertTriangle size={24}/></div>
-        </div>
-        <p className="text-slate-400 text-sm font-medium">Ocorrências Abertas</p>
-        <p className="text-3xl font-bold text-white tracking-tight">{stats.openOccurrences}</p>
-        <p className="text-xs text-slate-500 mt-2">Pendentes de resolução.</p>
-      </Card>
 
-      {/* Card 3: Aprovações (Dinâmico) */}
-      {stats.pendingUsers > 0 ? (
-          <Card className="border-t-4 border-t-red-500 animate-pulse-slow">
-            <div className="flex justify-between items-start mb-4">
-                <div className="p-2 bg-red-500/10 rounded-lg text-red-500"><UserCheck size={24}/></div>
-            </div>
-            <p className="text-slate-400 text-sm font-medium">Aprovações Pendentes</p>
-            <p className="text-3xl font-bold text-white tracking-tight">{stats.pendingUsers}</p>
-            <p className="text-xs text-red-400 font-bold mt-2">Ação necessária!</p>
-          </Card>
-      ) : (
-          <Card className="border-t-4 border-t-emerald-500">
-            <div className="flex justify-between items-start mb-4">
-                <div className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500"><Megaphone size={24}/></div>
-            </div>
-            <p className="text-slate-400 text-sm font-medium">Avisos Ativos</p>
-            <p className="text-3xl font-bold text-white tracking-tight">{stats.activeNotices}</p>
-            <p className="text-xs text-slate-500 mt-2">No mural do prédio.</p>
-          </Card>
-      )}
-    </div>
-  </div>
-);
-
-// --- SUB-COMPONENTE: GESTÃO DE APROVAÇÕES ---
-const ApprovalsManager = ({ pendingUsers, onAction }) => {
-    return (
-        <div className="animate-fade-in space-y-6">
-            <h2 className="text-2xl font-bold text-white flex items-center gap-2"><UserCheck className="text-yellow-500"/> Solicitações de Acesso</h2>
-            
-            {pendingUsers.length === 0 ? (
-                 <div className="text-center text-slate-500 py-16 bg-slate-900/50 rounded-xl border border-dashed border-slate-800">
-                    <CheckCircle size={48} className="mx-auto mb-4 opacity-20"/>
-                    <p>Nenhuma solicitação pendente.</p>
-                 </div>
+        {/* Capa Clean */}
+        <div className="h-48 w-full bg-slate-800 relative shrink-0">
+            {provider?.cover_url ? (
+                <img src={provider.cover_url} alt="Capa" className="w-full h-full object-cover" />
             ) : (
-                <div className="grid gap-4">
-                    {pendingUsers.map(user => (
-                        <Card key={user.id} className="border-l-4 border-l-yellow-500 flex flex-col md:flex-row justify-between items-center gap-4">
-                            <div className="flex items-center gap-4 w-full md:w-auto">
-                                <div className="w-12 h-12 bg-slate-800 rounded-full flex items-center justify-center text-xl font-bold text-slate-500 border border-slate-700">
-                                    {user.name.charAt(0)}
+                <div className="absolute inset-0 bg-slate-800/30 flex items-center justify-center">
+                    <Building2 size={64} className="text-slate-700/20" />
+                </div>
+            )}
+        </div>
+
+        {/* Conteúdo do Perfil */}
+        <div className="p-8 pt-0 relative flex-1">
+            {/* Avatar Overlap e Títulos */}
+            <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6 -mt-16 mb-6">
+                <div className="w-32 h-32 shrink-0 rounded-[2rem] flex items-center justify-center border-4 border-[#020617] shadow-2xl overflow-hidden bg-slate-900 relative z-10">
+                    {provider?.avatar_url ? (
+                        <img src={provider.avatar_url} className="w-full h-full object-cover"/>
+                    ) : (
+                        <div className="w-full h-full bg-slate-800 flex items-center justify-center text-5xl font-black text-slate-700 uppercase">
+                            {provider?.company_name?.charAt(0) || provider?.name?.charAt(0) || 'P'}
+                        </div>
+                    )}
+                </div>
+
+                <div className="flex-1 w-full text-center sm:text-left pt-2">
+                    <h3 className="text-3xl font-black text-white tracking-tighter mb-2 flex items-center justify-center sm:justify-start gap-3">
+                        {provider?.company_name || provider?.name || 'Profissional'}
+                        {provider?.verified && <ShieldCheck size={24} className="text-blue-500"/>}
+                    </h3>
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                        {(provider?.categories && provider.categories.length > 0) ? (
+                            provider.categories.map(catId => {
+                                const catLabel = residentCategories.find(c => c.id === catId)?.label || catId;
+                                return <Badge key={catId} type="info" className="text-[10px]">{catLabel}</Badge>;
+                            })
+                        ) : (
+                            <Badge type="info" className="text-[10px]">{provider?.category || 'Serviços Gerais'}</Badge>
+                        )}
+                        {(provider?.plan_type === 'gold' || provider?.plan_type === 'platinum') && (
+                            <Badge type="warning" className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20 text-[10px]"><Star size={12} className="inline mr-1"/> Verificado</Badge>
+                        )}
+                        
+                        <div className="flex items-center gap-1 text-yellow-400 font-black text-sm ml-2 bg-slate-900 px-3 py-1 rounded-full border border-yellow-500/20">
+                            <Star size={14} fill="currentColor"/> {provider?.rating || '5.0'}
+                            <span className="text-slate-500 font-medium text-[10px] ml-1">({provider?.services_count || '0'})</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Botões de Ação (Estilo Imagem 1) */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-8 w-full">
+                {/* WhatsApp */}
+                <button 
+                    onClick={() => {
+                        const nome = provider?.company_name || provider?.name || "Profissional";
+                        const mensagem = `Olá, *${nome}*! 👋\n\nSou o síndico parceiro do *Condomus Pro* e me interessei pelo seu trabalho para demandas do nosso condomínio.\n\nPodemos conversar sobre uma parceria?`;
+                        window.open(`https://wa.me/55${provider?.phone?.replace(/\D/g, '')}?text=${encodeURIComponent(mensagem)}`, '_blank');
+                    }}
+                    className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white py-4 px-3 rounded-2xl transition-all shadow-lg shadow-emerald-900/20 overflow-hidden min-w-0"
+                >
+                    <Phone size={16} className="shrink-0 animate-pulse"/> 
+                    <span className="truncate font-black uppercase tracking-widest text-[10px] sm:text-xs">{provider?.phone || 'Chamar WhatsApp'}</span>
+                </button>
+
+                {/* Instagram */}
+                <a 
+                    href={`https://instagram.com/${provider?.instagram?.replace('@','')}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer" 
+                    className="w-full flex items-center justify-center gap-2 bg-pink-600 hover:bg-pink-500 text-white py-4 px-3 rounded-2xl transition-all shadow-lg shadow-pink-900/20 overflow-hidden min-w-0"
+                >
+                    <Instagram size={16} className="shrink-0"/> 
+                    <span className="truncate font-black uppercase tracking-widest text-[10px] sm:text-xs">{provider?.instagram ? `@${provider.instagram.replace('@','')}` : 'Instagram'}</span>
+                </a>
+
+                {/* Email */}
+                <a 
+                    href={`mailto:${provider?.email}`} 
+                    className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white py-4 px-3 rounded-2xl transition-all shadow-lg shadow-blue-900/20 overflow-hidden min-w-0"
+                >
+                    <Mail size={16} className="shrink-0"/> 
+                    <span className="truncate font-black uppercase tracking-widest text-[10px] sm:text-xs">{provider?.email || 'E-mail Profissional'}</span>
+                </a>
+            </div>
+
+            {/* Sobre */}
+            <div className="mb-8">
+                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-3">Sobre o Profissional</h4>
+                <div className="bg-slate-900/50 p-6 rounded-[2rem] border border-slate-800">
+                    <p className="text-slate-300 leading-relaxed text-sm italic font-medium">
+                        "{provider?.description || 'Profissional parceiro Condomus Pro.'}"
+                    </p>
+                </div>
+            </div>
+
+            {/* Galeria */}
+            <div>
+                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-3">Galeria de Trabalhos</h4>
+                {provider?.portfolio && provider.portfolio.length > 0 ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {provider.portfolio.map((img, idx) => (
+                            <div key={idx} className="aspect-square bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden group">
+                                <img src={img} alt="Trabalho" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"/>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="bg-slate-900/30 border border-dashed border-slate-800 p-8 rounded-[2rem] text-center">
+                        <Wrench className="mx-auto text-slate-700 mb-2" size={32}/>
+                        <p className="text-slate-500 text-[10px] font-black uppercase tracking-widest">Nenhuma foto adicionada</p>
+                    </div>
+                )}
+            </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+// ==========================================================================
+// 2. COMPONENTE: GESTÃO DE FORNECEDORES B2B (COM SISTEMA DE INDICAÇÃO)
+// ==========================================================================
+const B2BProvidersManager = ({ providers, onSelect, condoName }) => {
+    const [searchTerm, setSearchTerm] = useState('');
+    const [activeCategory, setActiveCategory] = useState('all');
+
+    const b2bCategories = useMemo(() => {
+        const predialIds = ['eletrica', 'hidraulica', 'pedreiro', 'pintura', 'climatizacao', 'marcenaria', 'serralheria', 'vidracaria', 'gesso', 'limpeza', 'piscineiro', 'redes'];
+        const filteredBase = (residentCategories || []).filter(cat => predialIds.includes(cat.id.toLowerCase()) && cat.id !== 'all');
+        return [{ id: 'all', label: 'Todos', icon: '🏢' }, ...filteredBase];
+    }, []);
+
+    const filtered = useMemo(() => {
+        return providers.filter(p => {
+            const matchesSearch = (p.company_name || p.name || '').toLowerCase().includes(searchTerm.toLowerCase());
+            const pCategory = p.category?.toLowerCase();
+            const pCategories = Array.isArray(p.categories) ? p.categories.map(c => c.toLowerCase()) : [];
+            const matchesCategory = activeCategory === 'all' || pCategory === activeCategory.toLowerCase() || pCategories.includes(activeCategory.toLowerCase());
+            return matchesSearch && matchesCategory;
+        });
+    }, [providers, searchTerm, activeCategory]);
+
+    return (
+        <div className="animate-in fade-in slide-in-from-bottom-8 duration-700 space-y-10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-8">
+                <div>
+                    <h2 className="text-4xl font-black text-white tracking-tighter uppercase italic">Rede de Fornecedores</h2>
+                    <p className="text-slate-400 mt-2 font-medium tracking-wide">Gestão inteligente de manutenção e infraestrutura</p>
+                </div>
+                <div className="relative group w-full md:w-80">
+                    <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-500" size={18}/>
+                    <input type="text" placeholder="Buscar empresa..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+                           className="w-full bg-slate-900 border border-white/5 text-white pl-12 pr-4 py-3 rounded-xl focus:border-blue-500 outline-none transition-all text-sm font-medium shadow-2xl"/>
+                </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4">
+                {b2bCategories.map((cat) => (
+                    <button key={cat.id} onClick={() => setActiveCategory(cat.id)}
+                            className={`px-6 py-4 rounded-[2rem] border transition-all duration-500 flex items-center gap-3 ${activeCategory === cat.id ? 'bg-blue-600 border-blue-400 shadow-xl scale-105 z-10' : 'bg-slate-900/40 border-white/5 hover:border-white/20 hover:bg-slate-800'}`}>
+                        <span className="text-2xl">{cat.icon}</span>
+                        <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${activeCategory === cat.id ? 'text-white' : 'text-slate-400'}`}>{cat.label}</span>
+                    </button>
+                ))}
+            </div>
+
+            {/* Interface de Indicação B2B para o Time de Vendas */}
+            {filtered.length === 0 ? (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 animate-in zoom-in-95 duration-500">
+                    <div className="bg-slate-900/40 p-10 rounded-[3rem] border border-white/5 flex flex-col justify-center">
+                        <div className="w-16 h-16 bg-blue-600/10 rounded-2xl flex items-center justify-center mb-6 text-blue-500">
+                            <Star size={32} />
+                        </div>
+                        <h3 className="text-3xl font-black text-white uppercase tracking-tighter leading-none">
+                            Não encontrou seu <br/> <span className="text-blue-500">prestador favorito?</span>
+                        </h3>
+                        <p className="text-slate-500 mt-4 text-lg font-medium italic">
+                            Indique profissionais de sua confiança. Nosso time comercial entrará em contato para homologá-los na rede Condomus Pro.
+                        </p>
+                    </div>
+
+                    <div className="bg-blue-600 p-10 rounded-[3rem] shadow-[0_30px_60px_-15px_rgba(37,99,235,0.4)] flex flex-col gap-4">
+                        <h4 className="text-white font-black uppercase tracking-widest text-xs mb-2">Formulário de Indicação</h4>
+                        <input id="ref_name" type="text" placeholder="Nome da Empresa ou Profissional" 
+                               className="w-full bg-white/10 border border-white/20 rounded-2xl px-6 py-4 text-white placeholder:text-white/50 outline-none focus:bg-white/20 transition-all font-bold"/>
+                        <input id="ref_phone" type="text" placeholder="WhatsApp de Contato (Ex: 11999999999)" 
+                               className="w-full bg-white/10 border border-white/20 rounded-2xl px-6 py-4 text-white placeholder:text-white/50 outline-none focus:bg-white/20 transition-all font-bold"/>
+                        <button 
+                            onClick={() => {
+                                const name = document.getElementById('ref_name').value;
+                                const phone = document.getElementById('ref_phone').value;
+                                if(!name || !phone) return toast.error("Preencha os dados da indicação.");
+                                
+                                const msg = `🚀 *NOVA INDICAÇÃO B2B*\n\n*Origem:* Síndico do Condomínio ${condoName || 'Ativo'}\n*Prestador:* ${name}\n*Contato:* ${phone}\n\n_Favor entrar em contato para oferecer o plano de parceiro._`;
+                                window.open(`https://wa.me/55SEUNUMERO?text=${encodeURIComponent(msg)}`, '_blank');
+                                
+                                toast.success("Indicação enviada ao nosso time comercial!");
+                                document.getElementById('ref_name').value = '';
+                                document.getElementById('ref_phone').value = '';
+                            }}
+                            className="w-full bg-white text-blue-600 py-5 rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-2xl hover:scale-[1.02] active:scale-95 transition-all mt-2"
+                        >
+                            Enviar Indicação Agora
+                        </button>
+                    </div>
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    {filtered.map(p => (
+                        <div key={p.id} onClick={() => onSelect(p)} className="group bg-slate-900/40 rounded-[3rem] border border-white/5 p-8 hover:bg-slate-900 hover:border-blue-500/50 hover:shadow-[0_40px_80px_-20px_rgba(0,0,0,0.5)] transition-all duration-500 cursor-pointer flex flex-col relative overflow-hidden active:scale-[0.98]">
+                            {p.plan_type === 'platinum' && (
+                                <div className="absolute top-0 right-0 bg-gradient-to-l from-blue-600 to-indigo-600 text-white text-[10px] font-black px-6 py-2 rounded-bl-3xl uppercase tracking-widest shadow-lg">PREMIUM CHOICE</div>
+                            )}
+                            <div className="flex items-center gap-6 mb-8">
+                                <div className="w-24 h-24 rounded-[2rem] bg-slate-800 overflow-hidden border-2 border-slate-700 group-hover:border-blue-500 transition-all shrink-0 shadow-2xl">
+                                    {p.avatar_url ? <img src={p.avatar_url} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"/> : <div className="w-full h-full flex items-center justify-center text-4xl font-black text-slate-700 uppercase">{(p.company_name || p.name).charAt(0)}</div>}
                                 </div>
-                                <div>
-                                    <h3 className="font-bold text-white text-lg">{user.name}</h3>
-                                    <div className="flex gap-3 text-sm text-slate-400 mt-1">
-                                        <span className="flex items-center gap-1 bg-slate-900 px-2 py-0.5 rounded border border-slate-800"><Building2 size={12}/> Bloco {user.block || '-'}</span>
-                                        <span className="flex items-center gap-1 bg-slate-900 px-2 py-0.5 rounded border border-slate-800"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Apto {user.unit}</span>
+                                <div className="flex-1 space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <h3 className="font-black text-white text-2xl tracking-tighter group-hover:text-blue-400 transition-colors line-clamp-1">{p.company_name || p.name}</h3>
+                                        <CheckCircle size={18} className="text-blue-500 shrink-0" fill="currentColor"/>
                                     </div>
-                                    <p className="text-xs text-slate-600 mt-1">{user.email}</p>
+                                    <p className="text-blue-500/70 text-[10px] font-black uppercase tracking-[0.2em]">
+                                        {residentCategories.find(c => c.id === p.category)?.label || p.category || 'Fornecedor'}
+                                    </p>
                                 </div>
                             </div>
-                            <div className="flex gap-3 w-full md:w-auto mt-4 md:mt-0">
-                                <button onClick={() => onAction(user.id, false)} className="flex-1 md:flex-none px-4 py-2 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10 font-bold flex items-center justify-center gap-2 transition-colors">
-                                    <XCircle size={18}/> Recusar
-                                </button>
-                                <button onClick={() => onAction(user.id, true)} className="flex-1 md:flex-none px-6 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 font-bold flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/20 transition-all active:scale-95">
-                                    <Check size={18}/> Aprovar Entrada
-                                </button>
+                            <div className="flex items-center gap-4 mb-8 bg-slate-950/50 p-4 rounded-3xl border border-white/5 w-fit">
+                                <div className="flex items-center gap-2 text-yellow-400 font-black text-lg">
+                                    <Star size={20} fill="currentColor"/> {p.rating || '5.0'}
+                                </div>
+                                <div className="w-px h-6 bg-slate-800"></div>
+                                <span className="text-slate-400 text-[10px] font-black uppercase tracking-widest">{p.services_count || '10'}+ Serviços</span>
                             </div>
-                        </Card>
+                            <p className="text-slate-400 text-lg leading-relaxed line-clamp-2 mb-10 font-medium italic opacity-70 group-hover:opacity-100 transition-opacity">
+                                "{p.description || 'Especialista verificado focado em alta qualidade e atendimento rápido.'}"
+                            </p>
+                            <div className="mt-auto pt-6 border-t border-white/5 flex items-center justify-between">
+                                <div className="flex flex-col text-[10px] font-black uppercase tracking-widest">
+                                    <span className="text-slate-600 mb-1">Custo Médio</span>
+                                    <span className="text-emerald-500">Sob Consulta</span>
+                                </div>
+                                <div className="flex items-center gap-3 bg-blue-600/10 text-blue-400 px-6 py-3 rounded-2xl font-black text-xs group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
+                                    VER PERFIL <ChevronRight size={18}/>
+                                </div>
+                            </div>
+                        </div>
                     ))}
                 </div>
             )}
@@ -95,268 +301,242 @@ const ApprovalsManager = ({ pendingUsers, onAction }) => {
     );
 };
 
-// --- SUB-COMPONENTE: GESTÃO DE AVISOS ---
-const NoticesManager = ({ notices, fetchNotices, fetchStats, managerProfile }) => {
-    const [newNotice, setNewNotice] = useState({ title: '', content: '' });
-    const [loading, setLoading] = useState(false);
-
-    const handlePublish = async () => {
-        if(!newNotice.title || !newNotice.content) return alert("Preencha título e conteúdo.");
-        if(!managerProfile?.condo_id) return alert("Erro: Você não está vinculado a um condomínio!");
-        
-        try {
-            setLoading(true);
-            const { error } = await supabase.from('notices').insert([{
-                title: newNotice.title,
-                content: newNotice.content,
-                date: new Date().toLocaleDateString('pt-BR'),
-                likes: 0,
-                type: 'info',
-                condo_id: managerProfile.condo_id
-            }]);
-
-            if(error) throw error;
+// ==========================================================================
+// 3. COMPONENTE: GESTÃO DE APROVAÇÕES (COM BOTÃO EM LOTE)
+// ==========================================================================
+const ApprovalsManager = ({ pendingUsers, onAction, onApproveAll }) => (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <h2 className="text-4xl font-black text-white tracking-tighter uppercase italic">Portaria de Acesso</h2>
             
-            alert("Aviso publicado para seu condomínio!");
-            setNewNotice({ title: '', content: '' });
-            fetchNotices(); 
-            fetchStats();   
-        } catch (error) { alert("Erro: " + error.message); } 
-        finally { setLoading(false); }
-    };
+            {/* Botão de Aprovação em Lote (Aparece se houver mais de 2 pendentes) */}
+            {pendingUsers.length > 2 && (
+                <button 
+                    onClick={onApproveAll}
+                    className="bg-blue-600/10 hover:bg-blue-600 text-blue-500 hover:text-white px-8 py-4 rounded-2xl border border-blue-500/20 transition-all font-black text-[10px] uppercase tracking-[0.2em] flex items-center gap-3 shadow-xl active:scale-95 group"
+                >
+                    <CheckCircle size={18} className="group-hover:scale-110 transition-transform"/> 
+                    Autorizar todos em lote
+                </button>
+            )}
+        </div>
 
-    const handleDelete = async (id) => {
-        if(!window.confirm("Apagar este aviso?")) return;
-        try {
-            const { error } = await supabase.from('notices').delete().eq('id', id);
-            if(error) throw error;
-            fetchNotices();
-            fetchStats();
-        } catch (error) { alert("Erro: " + error.message); }
-    };
-
-    return (
-        <div className="animate-fade-in grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-1">
-                <Card className="sticky top-24 border border-slate-700 bg-slate-800/50">
-                    <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2"><Plus size={18} className="text-emerald-400"/> Novo Comunicado</h3>
-                    <div className="space-y-4">
-                        <input value={newNotice.title} onChange={e => setNewNotice({...newNotice, title: e.target.value})} placeholder="Título" className="w-full bg-slate-900 border border-slate-700 text-white p-3 rounded-xl focus:border-emerald-500 outline-none"/>
-                        <textarea value={newNotice.content} onChange={e => setNewNotice({...newNotice, content: e.target.value})} placeholder="Mensagem..." rows="6" className="w-full bg-slate-900 border border-slate-700 text-white p-3 rounded-xl focus:border-emerald-500 outline-none"/>
-                        <ButtonPrimary onClick={handlePublish} disabled={loading}>{loading ? <Loader2 className="animate-spin"/> : 'PUBLICAR'}</ButtonPrimary>
+        {pendingUsers.length === 0 ? (
+            <div className="text-center py-32 bg-slate-900/40 rounded-[3rem] border border-white/5 shadow-2xl">
+                <ShieldCheck size={80} className="mx-auto mb-6 text-emerald-500/30"/>
+                <h3 className="text-xl font-black text-white uppercase tracking-[0.3em] opacity-50">Sistema Seguro</h3>
+                <p className="text-slate-500 mt-2 font-medium">Nenhum morador aguardando aprovação.</p>
+            </div>
+        ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {pendingUsers.map(user => (
+                    <div key={user.id} className="bg-slate-900/60 p-8 rounded-[2.5rem] border border-white/5 flex flex-col justify-between gap-6 hover:border-blue-500/30 transition-all group">
+                        <div className="flex items-center gap-5">
+                            <div className="w-16 h-16 bg-slate-800 rounded-2xl flex items-center justify-center text-2xl font-black text-slate-500 uppercase group-hover:bg-slate-700 transition-colors">
+                                {user.name.charAt(0)}
+                            </div>
+                            <div>
+                                <h3 className="font-black text-white text-xl tracking-tight">{user.name}</h3>
+                                <p className="text-xs text-slate-500 mb-2 font-bold">{user.email}</p>
+                                <div className="flex gap-2">
+                                    <span className="bg-blue-500/10 text-blue-400 px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border border-blue-500/10">{user.block}</span>
+                                    <span className="bg-slate-800 text-slate-400 px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border border-slate-700">Apto {user.unit}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex gap-3">
+                            <button onClick={() => onAction(user, false)} className="flex-1 py-4 rounded-2xl border border-red-500/20 text-red-500 font-black text-[10px] uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all active:scale-95 shadow-lg">
+                                Recusar
+                            </button>
+                            <button onClick={() => onAction(user, true)} className="flex-[2] py-4 rounded-2xl bg-blue-600 text-white font-black text-[10px] uppercase tracking-widest hover:bg-blue-500 transition-all active:scale-95 shadow-xl shadow-blue-900/20">
+                                Autorizar Acesso
+                            </button>
+                        </div>
                     </div>
-                </Card>
+                ))}
             </div>
-            <div className="lg:col-span-2 space-y-4">
-                <h3 className="text-lg font-bold text-white mb-4">Mural do Condomínio</h3>
-                {notices.length === 0 ? (
-                    <div className="text-center text-slate-500 py-10 bg-slate-900/50 rounded-xl border border-dashed border-slate-800">Nenhum aviso local publicado.</div>
-                ) : (
-                    notices.map(notice => (
-                        <Card key={notice.id} className={`group transition-colors ${notice.condo_id ? 'border-blue-500/30' : 'border-red-500/30 border-l-4 border-l-red-500'}`}>
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <div className="flex items-center gap-2">
-                                        <h4 className="font-bold text-white text-lg">{notice.title}</h4>
-                                        {!notice.condo_id && <Badge type="error">Broadcast Admin</Badge>}
-                                    </div>
-                                    <span className="text-xs text-slate-500 bg-slate-900 px-2 py-1 rounded mt-1 inline-block">{notice.date}</span>
-                                </div>
-                                {notice.condo_id && <button onClick={() => handleDelete(notice.id)} className="text-slate-600 hover:text-red-500 p-2 transition-colors"><Trash2 size={18}/></button>}
-                            </div>
-                            <p className="text-slate-300 mt-3 text-sm leading-relaxed">{notice.content}</p>
-                        </Card>
-                    ))
-                )}
-            </div>
-        </div>
-    );
-};
-
-// --- SUB-COMPONENTE: GESTÃO DE OCORRÊNCIAS ---
-const OccurrencesManager = ({ occurrences, onUpdate }) => {
-    const handleStatusChange = async (id, newStatus) => {
-        try {
-            const { error } = await supabase.from('occurrences').update({ status: newStatus }).eq('id', id);
-            if(error) throw error;
-            onUpdate();
-        } catch (error) { alert("Erro: " + error.message); }
-    };
-
-    return (
-        <div className="animate-fade-in space-y-6">
-            <h2 className="text-2xl font-bold text-white">Ocorrências do Prédio</h2>
-            <div className="grid gap-4">
-                {occurrences.length === 0 ? (
-                    <div className="text-center text-slate-500 py-10 bg-slate-900/50 rounded-xl border border-dashed border-slate-800">Tudo tranquilo por aqui.</div>
-                ) : (
-                    occurrences.map(occ => (
-                        <Card key={occ.id} className={`border-l-4 ${occ.status === 'open' ? 'border-l-red-500' : occ.status === 'progress' ? 'border-l-yellow-500' : 'border-l-emerald-500'}`}>
-                            <div className="flex flex-col md:flex-row justify-between gap-4">
-                                <div className="flex-1">
-                                    <div className="flex items-center gap-3 mb-2">
-                                        <Badge type={occ.status === 'open' ? 'error' : occ.status === 'progress' ? 'warning' : 'success'}>
-                                            {occ.status === 'open' ? 'Aberto' : occ.status === 'progress' ? 'Em Andamento' : 'Resolvido'}
-                                        </Badge>
-                                        <span className="text-slate-500 text-xs font-bold uppercase">{occ.type}</span>
-                                        <span className="text-slate-600 text-xs">• {occ.date}</span>
-                                    </div>
-                                    <h3 className="font-bold text-white text-lg">{occ.title}</h3>
-                                    <p className="text-slate-300 text-sm mt-1">{occ.description}</p>
-                                    <div className="flex gap-4 mt-3">
-                                        <p className="text-slate-500 text-xs font-bold flex items-center gap-1"><Users size={12}/> Unidade: {occ.unit}</p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-2 self-start md:self-center bg-slate-900 p-2 rounded-xl border border-slate-800">
-                                    <button onClick={() => handleStatusChange(occ.id, 'progress')} disabled={occ.status === 'progress'} title="Marcar Em Andamento" className={`p-2 rounded-lg transition-colors ${occ.status === 'progress' ? 'bg-yellow-500 text-white' : 'text-slate-400 hover:bg-yellow-500/20 hover:text-yellow-500'}`}><Clock size={18}/></button>
-                                    <button onClick={() => handleStatusChange(occ.id, 'resolved')} disabled={occ.status === 'resolved'} title="Marcar Resolvido" className={`p-2 rounded-lg transition-colors ${occ.status === 'resolved' ? 'bg-emerald-500 text-white' : 'text-slate-400 hover:bg-emerald-500/20 hover:text-emerald-500'}`}><CheckCircle size={18}/></button>
-                                </div>
-                            </div>
-                        </Card>
-                    ))
-                )}
-            </div>
-        </div>
-    );
-};
-
-// --- COMPONENTE PRINCIPAL (MANAGER AREA) ---
+        )}
+    </div>
+);
+// ==========================================================================
+// 4. COMPONENTE PRINCIPAL: MANAGER AREA
+// ==========================================================================
 const ManagerArea = ({ onLogout }) => {
-  const [screen, setScreen] = useState('dashboard');
+  const [screen, setScreen] = useState('approvals');
   const [loading, setLoading] = useState(true);
+  const [selectedProvider, setSelectedProvider] = useState(null);
   const [managerProfile, setManagerProfile] = useState(null);
   const [condoData, setCondoData] = useState(null);
-  
-  // States de Dados
-  const [stats, setStats] = useState({ totalUsers: 0, openOccurrences: 0, activeNotices: 0, pendingUsers: 0 });
-  const [notices, setNotices] = useState([]);
-  const [occurrences, setOccurrences] = useState([]);
   const [pendingUsers, setPendingUsers] = useState([]);
+  const [activeUsersCount, setActiveUsersCount] = useState(0);
+  const [verifiedProviders, setVerifiedProviders] = useState([]);
 
-  // Função Principal de Carregamento
   const loadData = async () => {
       try {
         setLoading(true);
-        const { data: { user } } = await supabase.auth.getUser();
+        const user = auth.currentUser;
         if(!user) return;
-
-        // 1. Pega Perfil do Síndico
-        const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+        const profileSnap = await getDoc(doc(db, 'profiles', user.uid));
+        const profile = profileSnap.data();
         setManagerProfile(profile);
 
         if (profile?.condo_id) {
-            // 2. Pega Dados do Condomínio
-            const { data: condo } = await supabase.from('condominiums').select('*').eq('id', profile.condo_id).single();
-            setCondoData(condo);
+            const condoSnap = await getDoc(doc(db, 'condominiums', profile.condo_id));
+            setCondoData({ id: condoSnap.id, ...condoSnap.data() });
             
-            // 3. Busca Estatísticas (Counts)
-            const { count: userCount } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('condo_id', profile.condo_id).eq('verified', true);
-            const { count: occCount } = await supabase.from('occurrences').select('*', { count: 'exact', head: true }).eq('condo_id', profile.condo_id).eq('status', 'open');
-            const { count: noticesCount } = await supabase.from('notices').select('*', { count: 'exact', head: true }).eq('condo_id', profile.condo_id);
-            const { count: pendingCount } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('condo_id', profile.condo_id).eq('verified', false).eq('type', 'resident');
+            const qPending = query(collection(db, 'profiles'), where('condo_id', '==', profile.condo_id), where('verified', '==', false), where('type', '==', 'resident'));
+            const pendingSnap = await getDocs(qPending);
+            setPendingUsers(pendingSnap.docs.map(d => ({ id: d.id, ...d.data() })));
             
-            setStats({ 
-                totalUsers: userCount || 0, 
-                openOccurrences: occCount || 0, 
-                activeNotices: noticesCount || 0, 
-                pendingUsers: pendingCount || 0 
+            const qUsers = query(collection(db, 'profiles'), where('condo_id', '==', profile.condo_id), where('verified', '==', true), where('type', '==', 'resident'));
+            const usersSnap = await getDocs(qUsers);
+            setActiveUsersCount(usersSnap.size);
+
+            // Busca prestadores verificados
+            const qProviders = query(collection(db, 'profiles'), where('type', '==', 'provider'), where('verified', '==', true));
+            const provSnap = await getDocs(qProviders);
+            
+            // --- NOVO: RANKING MULTI-CRITÉRIO (PLANO + ESTRELAS) ---
+            const sortedProviders = provSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => {
+                const power = { 'platinum': 3, 'gold': 2, 'bronze': 1, 'free': 0 };
+                
+                // 1º Critério: Nível do Plano
+                if (power[b.plan_type] !== power[a.plan_type]) {
+                    return (power[b.plan_type] || 0) - (power[a.plan_type] || 0);
+                }
+                
+                // 2º Critério (Desempate): Nota de Avaliação
+                return (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0);
             });
 
-            // 4. Busca Listas
-            // Avisos
-            const { data: noticesData } = await supabase.from('notices').select('*').or(`condo_id.eq.${profile.condo_id},condo_id.is.null`).order('created_at', { ascending: false });
-            setNotices(noticesData || []);
-
-            // Ocorrências
-            const { data: occData } = await supabase.from('occurrences').select('*').eq('condo_id', profile.condo_id).order('created_at', { ascending: false });
-            setOccurrences(occData || []);
-
-            // Usuários Pendentes (Para Aprovação)
-            const { data: pendingData } = await supabase.from('profiles').select('*').eq('condo_id', profile.condo_id).eq('verified', false).eq('type', 'resident');
-            setPendingUsers(pendingData || []);
+            setVerifiedProviders(sortedProviders);
         }
-
-      } catch (error) { console.error(error); } 
-      finally { setLoading(false); }
+      } catch (error) { 
+          toast.error("Erro ao sincronizar dados."); 
+          console.error(error);
+      } finally { 
+          setLoading(false); 
+      }
   };
 
   useEffect(() => { loadData(); }, []);
-  const refreshData = () => { loadData(); };
 
-  // Função de Aprovar/Reprovar
-  const handleApproval = async (userId, approved) => {
-      if (!window.confirm(approved ? "Confirmar aprovação deste morador?" : "Tem certeza que deseja recusar e remover a solicitação?")) return;
+  // ... dentro de ManagerArea ...
+
+  const handleApproval = async (user, approved) => {
+      const loadingToast = toast.loading(approved ? "Autorizando..." : "Removendo...");
       try {
           if (approved) {
-             // Aprova (verified = true)
-             const { error } = await supabase.from('profiles').update({ verified: true }).eq('id', userId);
-             if (error) throw error;
-             alert("Morador Aprovado com Sucesso!");
+             // Salvando com Auditoria: Quem aprovou e Quando
+             await updateDoc(doc(db, 'profiles', user.id), { 
+                verified: true,
+                approved_by: auth.currentUser.uid,
+                approved_at: new Date().toISOString()
+             });
+             toast.success("Morador autorizado com registro de auditoria!", { id: loadingToast });
           } else {
-             // Reprova (Deleta o perfil, forçando novo cadastro)
-             const { error } = await supabase.from('profiles').delete().eq('id', userId);
-             if (error) throw error;
-             alert("Solicitação removida.");
+             await deleteDoc(doc(db, 'profiles', user.id));
+             toast.success("Solicitação removida.", { id: loadingToast });
           }
-          refreshData(); // Recarrega listas e números
-      } catch (error) { alert("Erro: " + error.message); }
+          loadData();
+      } catch (error) { toast.error("Erro: " + error.message, { id: loadingToast }); }
   };
 
-  if(loading) return <div className="min-h-screen bg-[#0B1120] flex items-center justify-center"><Loader2 className="animate-spin text-blue-500" size={40}/></div>;
+  // NOVA FUNÇÃO: Aprovar todos de uma vez
+  const handleApproveAll = async () => {
+    const confirmAll = window.confirm(`Deseja aprovar todos os ${pendingUsers.length} moradores pendentes?`);
+    if (!confirmAll) return;
+
+    const loadingToast = toast.loading("Autorizando lote...");
+    try {
+        const promises = pendingUsers.map(user => 
+            updateDoc(doc(db, 'profiles', user.id), { 
+                verified: true,
+                approved_by: auth.currentUser.uid,
+                approved_at: new Date().toISOString()
+            })
+        );
+        await Promise.all(promises);
+        toast.success("Todos os moradores foram autorizados!", { id: loadingToast });
+        loadData();
+    } catch (error) { toast.error("Erro na aprovação em lote."); }
+  };
+
+  if(loading) return <div className="min-h-screen bg-[#020617] flex items-center justify-center"><Loader2 className="animate-spin text-blue-500" size={50}/></div>;
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-slate-100 flex flex-col">
-      <header className="h-20 bg-slate-950 border-b border-slate-800 flex items-center justify-between px-6 sticky top-0 z-20">
-        <div className="flex items-center gap-3">
-            <div className="h-10 w-10 bg-[#FDFBF7] rounded-xl p-1.5 flex items-center justify-center shadow-lg cursor-pointer" onClick={() => setScreen('dashboard')}><img src="/logo2.png" alt="Logo" className="h-full w-full object-contain" /></div>
-            <div>
-                <span className="font-bold text-white hidden md:block">Área do Síndico</span>
-                {condoData && <p className="text-[10px] text-blue-400 font-bold uppercase tracking-wider hidden md:block">{condoData.name}</p>}
+    <div className="min-h-screen bg-[#020617] text-slate-100 flex flex-col font-sans selection:bg-blue-500/30">
+      <Toaster position="top-center" />
+      
+      {selectedProvider && <ProviderModal provider={selectedProvider} onClose={() => setSelectedProvider(null)} />}
+
+      <header className="h-24 bg-slate-950/80 backdrop-blur-2xl border-b border-white/5 flex items-center justify-between px-6 md:px-10 sticky top-0 z-40">
+        <div className="flex items-center gap-5">
+            <div className="w-12 h-12 bg-white rounded-2xl p-2 flex items-center justify-center shadow-[0_0_20px_rgba(255,255,255,0.1)]">
+                <img src="/logo2.png" alt="Logo" className="w-full h-full object-contain" />
+            </div>
+            <div className="hidden sm:block">
+                <h1 className="text-xl font-black tracking-tighter text-white leading-none">CONDOMUS<span className="text-blue-500 ml-1">PRO</span></h1>
+                <p className="text-[9px] font-black text-blue-500 uppercase tracking-widest mt-1">Nível Administrativo</p>
             </div>
         </div>
-        <div className="flex items-center gap-4">
-            <div className="text-right hidden sm:block"><p className="text-white font-bold text-sm">{managerProfile?.name || 'Gestor'}</p><p className="text-emerald-400 text-xs font-bold">Administrador Local</p></div>
-            <button onClick={onLogout} className="bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-400 p-2.5 rounded-full transition-all border border-slate-700"><LogOut size={20}/></button>
+
+        <nav className="hidden md:flex bg-slate-900/50 p-1.5 rounded-2xl border border-white/5 shadow-inner">
+            <button onClick={() => setScreen('approvals')} className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${screen === 'approvals' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                <UserCheck size={16}/> Portaria {pendingUsers.length > 0 && <span className="bg-red-500 text-white px-1.5 py-0.5 rounded-md ml-1">{pendingUsers.length}</span>}
+            </button>
+            <button onClick={() => setScreen('providers')} className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${screen === 'providers' ? 'bg-yellow-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>
+                <Wrench size={16}/> Fornecedores
+            </button>
+        </nav>
+
+        <div className="flex items-center gap-6">
+            <div className="text-right hidden lg:block">
+                <p className="text-white font-black text-xs uppercase tracking-widest">{condoData?.name || 'Gestão Ativa'}</p>
+                <p className="text-slate-500 text-[10px] font-black tracking-widest mt-1 uppercase italic">{activeUsersCount} Moradores</p>
+            </div>
+            <button onClick={onLogout} className="bg-white/5 hover:bg-red-500/10 text-slate-400 hover:text-red-400 p-3.5 rounded-2xl transition-all border border-white/5 active:scale-90">
+                <LogOut size={20}/>
+            </button>
         </div>
       </header>
 
-      <main className="flex-1 p-4 md:p-8 max-w-6xl mx-auto w-full">
-        {!managerProfile?.condo_id ? (
-            <div className="bg-red-500/10 border border-red-500/50 p-6 rounded-xl text-center text-red-200">
-                <AlertTriangle size={48} className="mx-auto mb-4"/>
-                <h2 className="text-xl font-bold">Sem Vínculo de Condomínio</h2>
-                <p>Sua conta de Síndico não está ligada a nenhum condomínio. Peça ao Admin para configurar seu perfil.</p>
+      <main className="flex-1 p-6 md:p-12 max-w-[1400px] mx-auto w-full">
+        {!managerProfile?.condo_id ? ( 
+            <div className="py-32 text-center animate-in fade-in zoom-in-95 duration-500">
+                <AlertTriangle size={80} className="mx-auto mb-6 text-red-500/50"/>
+                <h2 className="text-3xl font-black text-white uppercase tracking-tighter">Vínculo Ausente</h2>
+                <p className="text-slate-400 mt-4 max-w-md mx-auto text-lg italic">"A organização é a base de toda grande estrutura."</p>
             </div>
         ) : (
             <>
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-white mb-6">Painel de Controle</h1>
-                    <div className="flex p-1 bg-slate-900 rounded-2xl border border-slate-800 overflow-x-auto gap-2">
-                        <button onClick={() => setScreen('dashboard')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'dashboard' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><LayoutDashboard size={18}/> Visão Geral</button>
-                        
-                        {/* BOTÃO DE APROVAÇÃO COM NOTIFICAÇÃO (BOLINHA VERMELHA) */}
-                        <button onClick={() => setScreen('approvals')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap relative ${screen === 'approvals' ? 'bg-blue-600 text-white shadow-lg' : stats.pendingUsers > 0 ? 'bg-red-500/10 text-red-400 border border-red-500/30' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}>
-                            <UserCheck size={18}/> Aprovações 
-                            {stats.pendingUsers > 0 && (
-                                <span className="absolute top-2 right-2 flex h-3 w-3">
-                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                                  <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
-                                </span>
-                            )}
-                        </button>
-                        
-                        <button onClick={() => setScreen('notices')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'notices' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><Megaphone size={18}/> Gerenciar Avisos</button>
-                        <button onClick={() => setScreen('occurrences')} className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap ${screen === 'occurrences' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><AlertTriangle size={18}/> Ocorrências ({stats.openOccurrences})</button>
-                    </div>
-                </div>
+                {/* Passamos 'onApproveAll' para permitir a liberação em lote 
+                */}
+                {screen === 'approvals' && (
+                    <ApprovalsManager 
+                        pendingUsers={pendingUsers} 
+                        onAction={handleApproval} 
+                        onApproveAll={handleApproveAll} 
+                    />
+                )}
 
-                {screen === 'dashboard' && <DashboardHome stats={stats} />}
-                {screen === 'approvals' && <ApprovalsManager pendingUsers={pendingUsers} onAction={handleApproval} />}
-                {screen === 'notices' && <NoticesManager notices={notices} fetchNotices={refreshData} fetchStats={refreshData} managerProfile={managerProfile} />}
-                {screen === 'occurrences' && <OccurrencesManager occurrences={occurrences} onUpdate={refreshData} />}
+                {/* Passamos 'condoName' para que o formulário de indicação 
+                   identifique a origem do lead para o seu time de vendas 
+                */}
+                {screen === 'providers' && (
+                    <B2BProvidersManager 
+                        providers={verifiedProviders} 
+                        onSelect={setSelectedProvider} 
+                        condoName={condoData?.name}
+                    />
+                )}
             </>
         )}
       </main>
+
+      <footer className="py-8 border-t border-white/5 text-center text-slate-700">
+        <p className="text-[10px] font-black uppercase tracking-[0.5em]">© 2026 CONDOMUS PRO • Painel Síndico</p>
+      </footer>
     </div>
   );
 };

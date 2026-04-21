@@ -2,8 +2,72 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Isto força o fundo escuro na página toda */
-body {
-  background-color: #0f172a;
-  color: #f1f5f9;
+/* --- CUSTOMIZAÇÃO DO CALENDÁRIO (REACT-CALENDAR) --- */
+.react-calendar {
+  width: 100%;
+  background: #1e293b; /* Slate-800 */
+  border: 1px solid #334155; /* Slate-700 */
+  font-family: inherit;
+  line-height: 1.125em;
+  border-radius: 1rem;
+  padding: 1rem;
+  color: #e2e8f0;
+}
+.react-calendar__navigation button {
+  color: #e2e8f0;
+  min-width: 44px;
+  background: none;
+  font-size: 1.1rem;
+  font-weight: bold;
+  margin-top: 8px;
+}
+.react-calendar__navigation button:enabled:hover,
+.react-calendar__navigation button:enabled:focus {
+  background-color: #334155;
+  border-radius: 8px;
+}
+.react-calendar__month-view__days__day {
+  color: #cbd5e1;
+  padding: 14px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.react-calendar__month-view__weekdays__weekday {
+  color: #64748b; /* Slate-500 */
+  text-decoration: none;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  font-weight: bold;
+}
+.react-calendar__tile:enabled:hover,
+.react-calendar__tile:enabled:focus {
+  background-color: #334155;
+  border-radius: 8px;
+}
+/* Dia de Hoje */
+.react-calendar__tile--now {
+  background: #3b82f633;
+  color: #60a5fa;
+  border-radius: 8px;
+}
+/* Dia Selecionado */
+.react-calendar__tile--active {
+  background: #2563eb !important;
+  color: white !important;
+  border-radius: 8px;
+}
+/* Dias Ocupados */
+.occupied-date {
+  background-color: #ef444433 !important;
+  color: #f87171 !important;
+  text-decoration: line-through;
+  opacity: 0.6;
+  pointer-events: none;
+  border-radius: 8px;
+}
+/* Dias Pendentes */
+.pending-date {
+  background-color: #eab30833 !important;
+  color: #facc15 !important;
+  border-radius: 8px;
 }
